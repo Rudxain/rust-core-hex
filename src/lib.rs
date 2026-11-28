@@ -49,8 +49,9 @@ const fn from_nibble(h: u8) -> u8 {
 }
 
 /// # Errors
-/// If any of the two bytes is not an ASCII nibble
-pub const fn from_hex(mut h: [u8; 2]) -> Result<u8, ()> {
+/// If any byte is not a nibble
+#[must_use]
+pub const fn from_hex(mut h: [u8; 2]) -> Option<u8> {
 	// reuse memory
 	h[0] = from_nibble(h[0]);
 	h[1] = from_nibble(h[1]);
@@ -58,9 +59,9 @@ pub const fn from_hex(mut h: [u8; 2]) -> Result<u8, ()> {
 	// to avoid calling `from_nibble`,
 	// but that might be slower
 	if h[0] > 0xf || h[1] > 0xf {
-		return Err(());
+		return None;
 	}
-	Ok((h[0] << 4) | h[1])
+	Some((h[0] << 4) | h[1])
 }
 
 // iterator adapters aren't provided, as they're trivial:
@@ -77,9 +78,10 @@ pub const fn from_hex(mut h: [u8; 2]) -> Result<u8, ()> {
 ///
 /// # Errors
 /// If `src.len() > dest.len() / 2`
-pub const fn encode_slice<'i, 'o>(src: &'i [u8], dest: &'o mut [u8], c: Case) -> Result<(), ()> {
+#[expect(clippy::missing_panics_doc)]
+pub const fn encode_slice(src: &[u8], dest: &mut [u8], c: Case) -> Option<()> {
 	if src.len() > dest.len() / 2 {
-		return Err(());
+		return None;
 	}
 	// from this point, there should be no bounds-checks
 	// on indexing
@@ -111,7 +113,7 @@ pub const fn encode_slice<'i, 'o>(src: &'i [u8], dest: &'o mut [u8], c: Case) ->
 		dest[i2 + 1] = h1;
 		i += 1;
 	}
-	Ok(())
+	Some(())
 }
 
 /// Expands the bytes from `s[0..s.len() / 2]` into `s[s.len() % 2..]`.
@@ -119,6 +121,7 @@ pub const fn encode_slice<'i, 'o>(src: &'i [u8], dest: &'o mut [u8], c: Case) ->
 /// If `s.len()` is odd, `unsafe` code can assume the 1st byte is intact.
 ///
 /// See [`encode_slice`] if you're not tight on memory.
+#[expect(clippy::missing_panics_doc)]
 pub const fn encode_slice_in_place(s: &mut [u8], c: Case) {
 	let mut i = s.len() / 2;
 	// assert same-type
@@ -174,7 +177,8 @@ impl core::error::Error for DecodeHexError {}
 ///
 /// # Errors
 /// Early-returns if `s.len()` is odd
-pub const fn decode_slice<'i, 'o>(src: &'i [u8], dest: &'o mut [u8]) -> Result<(), DecodeHexError> {
+#[expect(clippy::missing_panics_doc)]
+pub const fn decode_slice(src: &[u8], dest: &mut [u8]) -> Result<(), DecodeHexError> {
 	if !src.len().is_multiple_of(2) {
 		return Err(DecodeHexError::Odd);
 	}
@@ -203,7 +207,7 @@ pub const fn decode_slice<'i, 'o>(src: &'i [u8], dest: &'o mut [u8]) -> Result<(
 		assert!(i2 | 1 == i2 + 1);
 		// asm self-`inc` is faster than `or` with immediate value
 		match from_hex([src[i2], src[i2 + 1]]) {
-			Ok(b) => dest[i] = b,
+			Some(b) => dest[i] = b,
 			_ => return Err(DecodeHexError::NotNibble),
 		}
 		i += 1;
@@ -219,6 +223,7 @@ pub const fn decode_slice<'i, 'o>(src: &'i [u8], dest: &'o mut [u8]) -> Result<(
 ///
 /// # Errors
 /// Early-returns if `s.len()` is odd
+#[expect(clippy::missing_panics_doc)]
 pub const fn decode_slice_in_place(s: &mut [u8]) -> Result<(), DecodeHexError> {
 	if !s.len().is_multiple_of(2) {
 		return Err(DecodeHexError::Odd);
@@ -245,7 +250,7 @@ pub const fn decode_slice_in_place(s: &mut [u8]) -> Result<(), DecodeHexError> {
 		assert!(i2 | 1 == i2 + 1);
 		// asm self-`inc` is faster than `or` with immediate value
 		match from_hex([s[i2], s[i2 + 1]]) {
-			Ok(b) => s[i] = b,
+			Some(b) => s[i] = b,
 			_ => return Err(DecodeHexError::NotNibble),
 		}
 		i += 1;
